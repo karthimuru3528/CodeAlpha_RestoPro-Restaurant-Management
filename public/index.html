@@ -1,0 +1,845 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>RestoPro | Restaurant Management</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <!-- Chart.js for Sales Reports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<!-- =====================================
+     ADMIN LOGIN SCREEN
+===================================== -->
+
+<section id="login-screen" class="login-screen">
+
+    <div class="login-box">
+
+        <div class="login-logo">
+            <i class="fa-solid fa-utensils"></i>
+        </div>
+
+        <h2>Welcome to RestoPro</h2>
+        <p>Admin Login</p>
+
+        <form id="login-form">
+
+            <label>Email Address</label>
+            <input type="email" id="login-email"
+                   placeholder="Enter your email" required>
+
+            <label>Password</label>
+            <input type="password" id="login-password"
+                   placeholder="Enter your password" required>
+
+            <button type="submit" id="login-btn"
+                    class="primary-btn full-btn">
+                <i class="fa-solid fa-right-to-bracket"></i>
+                Login
+            </button>
+
+            <p id="login-error" class="login-error"></p>
+
+        </form>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     MAIN RESTAURANT DASHBOARD
+===================================== -->
+
+<div class="app" id="app-dashboard" style="display: none;">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <i class="fa-solid fa-utensils"></i>
+            <span>Resto<span class="brand-highlight">Pro</span></span>
+        </div>
+
+        <p class="menu-label">MAIN MENU</p>
+
+        <nav>
+
+            <a href="#" class="nav-link active" data-page="dashboard">
+                <i class="fa-solid fa-chart-pie"></i> Dashboard
+            </a>
+
+            <a href="#" class="nav-link" data-page="menu">
+                <i class="fa-solid fa-bowl-food"></i> Menu Management
+            </a>
+
+            <a href="#" class="nav-link" data-page="orders">
+                <i class="fa-solid fa-receipt"></i> Orders
+            </a>
+
+            <a href="#" class="nav-link" data-page="tables">
+                <i class="fa-solid fa-chair"></i> Tables
+            </a>
+
+            <a href="#" class="nav-link" data-page="reservations">
+                <i class="fa-solid fa-calendar-check"></i> Reservations
+            </a>
+
+            <a href="#" class="nav-link" data-page="inventory">
+                <i class="fa-solid fa-boxes-stacked"></i> Inventory
+            </a>
+
+            <a href="#" class="nav-link" data-page="reports">
+                <i class="fa-solid fa-chart-line"></i> Reports & Analytics
+            </a>
+
+        </nav>
+
+        <!-- ADMIN PROFILE AND LOGOUT -->
+        <div class="sidebar-bottom">
+
+            <div class="admin-card">
+
+                <div class="admin-avatar">A</div>
+
+                <div>
+                    <strong id="admin-name">Restaurant Admin</strong>
+                    <small>Administrator</small>
+                </div>
+
+                <button type="button"
+                        class="logout-btn"
+                        onclick="logoutAdmin()"
+                        title="Logout">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <header class="topbar">
+
+            <div>
+                <h2 id="page-title">Dashboard</h2>
+                <p>Welcome back! Here's your restaurant overview.</p>
+            </div>
+
+            <div class="top-actions">
+                <span class="today-date" id="today-date"></span>
+                <div class="profile-icon">A</div>
+            </div>
+
+        </header>
+
+
+        <!-- =====================================
+             DASHBOARD
+        ====================================== -->
+
+        <section id="dashboard" class="page active">
+
+            <div class="welcome-banner">
+
+                <div>
+                    <h2>Welcome to RestoPro!</h2>
+                    <p>Manage your restaurant operations in one place.</p>
+                </div>
+
+                <i class="fa-solid fa-utensils"></i>
+
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-icon orange">
+                        <i class="fa-solid fa-receipt"></i>
+                    </div>
+                    <p>Total Orders</p>
+                    <h2 id="total-orders">0</h2>
+                    <small>All recorded orders</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon green">
+                        <i class="fa-solid fa-indian-rupee-sign"></i>
+                    </div>
+                    <p>Total Sales</p>
+                    <h2 id="total-sales">₹0</h2>
+                    <small>Recorded order value</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="fa-solid fa-chair"></i>
+                    </div>
+                    <p>Available Tables</p>
+                    <h2 id="available-tables">0</h2>
+                    <small>Ready for customers</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon purple">
+                        <i class="fa-solid fa-box"></i>
+                    </div>
+                    <p>Menu Items</p>
+                    <h2 id="total-menu">0</h2>
+                    <small>Available food items</small>
+                </div>
+
+            </div>
+
+
+            <!-- RECENT ORDERS -->
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Recent Orders</h3>
+                        <p>Latest customer orders</p>
+                    </div>
+
+                    <button class="secondary-btn"
+                            onclick="showPage('orders')">
+                        View All
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-orders"></tbody>
+                    </table>
+                </div>
+
+            </div>
+
+
+            <!-- DASHBOARD STOCK ALERTS -->
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            Low Stock Alerts
+                        </h3>
+                        <p>Ingredients that need attention</p>
+                    </div>
+
+                    <button class="secondary-btn"
+                            onclick="showPage('inventory')">
+                        View Inventory
+                    </button>
+                </div>
+
+                <div id="dashboard-stock" class="stock-alerts"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             MENU MANAGEMENT
+        ====================================== -->
+
+        <section id="menu" class="page">
+
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Food Menu</h3>
+                        <p>Manage your restaurant food items</p>
+                    </div>
+
+                    <button class="primary-btn"
+                            onclick="openModal('menu-modal')">
+                        <i class="fa-solid fa-plus"></i>
+                        Add Food
+                    </button>
+                </div>
+
+                <div id="menu-list" class="menu-grid"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             ORDERS
+        ====================================== -->
+
+        <section id="orders" class="page">
+
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Order Management</h3>
+                        <p>View and manage customer orders</p>
+                    </div>
+
+                    <button class="primary-btn"
+                            onclick="openModal('order-modal')">
+                        <i class="fa-solid fa-plus"></i>
+                        New Order
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Total Amount</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="orders-list"></tbody>
+                    </table>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             TABLE MANAGEMENT
+        ====================================== -->
+
+        <section id="tables" class="page">
+
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Restaurant Tables</h3>
+                        <p>Monitor restaurant seating</p>
+                    </div>
+                </div>
+
+                <div id="tables-list" class="tables-grid"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             RESERVATIONS
+        ====================================== -->
+
+        <section id="reservations" class="page">
+
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Table Reservations</h3>
+                        <p>Manage customer bookings</p>
+                    </div>
+
+                    <button class="primary-btn"
+                            onclick="openModal('reservation-modal')">
+                        <i class="fa-solid fa-plus"></i>
+                        New Reservation
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Customer</th>
+                                <th>Phone</th>
+                                <th>Table</th>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Guests</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="reservations-list"></tbody>
+                    </table>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             ADVANCED INVENTORY MANAGEMENT
+        ====================================== -->
+
+        <section id="inventory" class="page">
+
+            <!-- INVENTORY SUMMARY -->
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                    </div>
+
+                    <p>Total Inventory Items</p>
+                    <h2 id="inventory-total-count">0</h2>
+                    <small>Ingredients tracked</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon orange">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+
+                    <p>Low Stock Items</p>
+                    <h2 id="inventory-low-stock-count">0</h2>
+                    <small>Items needing restocking</small>
+                </div>
+
+            </div>
+
+
+            <!-- INVENTORY STOCK ALERTS -->
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            Inventory Stock Alerts
+                        </h3>
+
+                        <p>
+                            Ingredients that have reached their minimum stock level
+                        </p>
+                    </div>
+
+                </div>
+
+                <div id="inventory-alerts" class="stock-alerts">
+                    <p>Loading stock alerts...</p>
+                </div>
+
+            </div>
+
+
+            <!-- INVENTORY LIST -->
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Inventory Management</h3>
+                        <p>Track ingredients and manage available stock</p>
+                    </div>
+
+                    <button class="primary-btn"
+                            onclick="openModal('inventory-modal')">
+                        <i class="fa-solid fa-plus"></i>
+                        Add Stock
+                    </button>
+                </div>
+
+                <div id="inventory-list" class="inventory-grid"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             REPORTS & ANALYTICS
+        ====================================== -->
+
+        <section id="reports" class="page">
+
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Reports & Analytics</h3>
+                        <p>Monitor your restaurant's daily sales performance</p>
+                    </div>
+
+                    <button class="secondary-btn"
+                            onclick="loadReports()">
+                        <i class="fa-solid fa-rotate"></i>
+                        Refresh Reports
+                    </button>
+                </div>
+
+
+                <!-- REPORT SUMMARY CARDS -->
+                <div class="stats-grid">
+
+                    <div class="stat-card">
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-indian-rupee-sign"></i>
+                        </div>
+
+                        <p>Today's Sales</p>
+                        <h2 id="report-total-sales">₹0</h2>
+                        <small>Completed orders only</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon orange">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+
+                        <p>Total Orders</p>
+                        <h2 id="report-total-orders">0</h2>
+                        <small>Today's orders</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+
+                        <p>Completed Orders</p>
+                        <h2 id="report-completed-orders">0</h2>
+                        <small>Successfully completed</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                        </div>
+
+                        <p>Cancelled Orders</p>
+                        <h2 id="report-cancelled-orders">0</h2>
+                        <small>Cancelled today</small>
+                    </div>
+
+                </div>
+
+
+                <!-- SALES CHART -->
+                <div class="content-card">
+
+                    <div class="section-heading">
+                        <div>
+                            <h3>Daily Sales Overview</h3>
+                            <p>Sales performance over the last 7 days</p>
+                        </div>
+                    </div>
+
+                    <div style="position: relative; width: 100%; height: 350px;">
+                        <canvas id="sales-chart"></canvas>
+                    </div>
+
+                    <p id="reports-message"
+                       style="margin-top: 15px; color: #777;">
+                        Loading sales report...
+                    </p>
+
+                </div>
+
+
+                <!-- SALES HISTORY -->
+                <div class="content-card">
+
+                    <div class="section-heading">
+                        <div>
+                            <h3>Sales History</h3>
+                            <p>Daily order and revenue summary</p>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Total Orders</th>
+                                    <th>Total Sales</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="sales-history-list">
+                                <tr>
+                                    <td colspan="3">Loading sales history...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+
+<!-- =====================================
+     ADD / EDIT FOOD MODAL
+===================================== -->
+
+<div class="modal" id="menu-modal">
+
+    <div class="modal-box">
+
+        <div class="modal-heading">
+            <h3>Add Food Item</h3>
+
+            <button class="close-btn"
+                    onclick="closeModal('menu-modal')">
+                &times;
+            </button>
+        </div>
+
+        <form id="menu-form">
+
+            <label>Food Name</label>
+            <input name="name" required placeholder="Enter food name">
+
+            <label>Description</label>
+            <input name="description" placeholder="Food description">
+
+            <label>Category</label>
+            <input name="category" required placeholder="South Indian">
+
+            <label>Price (₹)</label>
+            <input name="price" type="number"
+                   min="0.01" step="0.01" required>
+
+            <button class="primary-btn full-btn"
+                    id="menu-submit-btn">
+                Add Food
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================
+     MULTIPLE ITEM ORDER MODAL
+===================================== -->
+
+<div class="modal" id="order-modal">
+
+    <div class="modal-box">
+
+        <div class="modal-heading">
+            <h3>Place New Order</h3>
+
+            <button class="close-btn"
+                    onclick="closeModal('order-modal')">
+                &times;
+            </button>
+        </div>
+
+        <form id="order-form">
+
+            <label>Customer Name</label>
+            <input name="customer_name"
+                   required placeholder="Customer name">
+
+            <label>Order Items</label>
+            <div id="order-items"></div>
+
+            <button type="button"
+                    class="secondary-btn add-item-btn"
+                    onclick="addOrderItemRow()">
+                <i class="fa-solid fa-plus"></i>
+                Add Another Item
+            </button>
+
+            <div class="order-total">
+                <span>Total Amount</span>
+                <strong id="order-total">₹0</strong>
+            </div>
+
+            <button class="primary-btn full-btn">
+                Place Order
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================
+     RESERVATION MODAL
+===================================== -->
+
+<div class="modal" id="reservation-modal">
+
+    <div class="modal-box">
+
+        <div class="modal-heading">
+            <h3>New Reservation</h3>
+
+            <button class="close-btn"
+                    onclick="closeModal('reservation-modal')">
+                &times;
+            </button>
+        </div>
+
+        <form id="reservation-form">
+
+            <label>Customer Name</label>
+            <input name="customer_name" required>
+
+            <label>Phone Number</label>
+            <input name="phone" type="tel">
+
+            <label>Select Table</label>
+
+            <select name="table_id"
+                    id="reservation-table" required>
+                <option value="">
+                    Select date, time and guests first
+                </option>
+            </select>
+
+            <label>Reservation Date</label>
+
+            <input name="reservation_date"
+                   type="date"
+                   id="reservation-date"
+                   required>
+
+            <label>Reservation Time</label>
+
+            <input name="reservation_time"
+                   type="time"
+                   id="reservation-time"
+                   required>
+
+            <label>Number of Guests</label>
+
+            <input name="guests"
+                   type="number"
+                   id="reservation-guests"
+                   min="1"
+                   required>
+
+            <small id="reservation-availability-message"
+                   class="availability-message">
+                Choose a date, time and number of guests to see available tables.
+            </small>
+
+            <button class="primary-btn full-btn">
+                Book Table
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================
+     INVENTORY MODAL
+===================================== -->
+
+<div class="modal" id="inventory-modal">
+
+    <div class="modal-box">
+
+        <div class="modal-heading">
+            <h3>Add Inventory Item</h3>
+
+            <button class="close-btn"
+                    onclick="closeModal('inventory-modal')">
+                &times;
+            </button>
+        </div>
+
+        <form id="inventory-form">
+
+            <label>Ingredient Name</label>
+            <input name="item_name" required>
+
+            <label>Quantity</label>
+
+            <input name="quantity"
+                   type="number"
+                   min="0"
+                   step="0.01"
+                   required>
+
+            <label>Unit</label>
+            <input name="unit" required
+                   placeholder="kg, litre, pieces">
+
+            <label>Minimum Stock Alert</label>
+
+            <input name="minimum_stock"
+                   type="number"
+                   min="0"
+                   step="0.01"
+                   value="5">
+
+            <button class="primary-btn full-btn">
+                Add Inventory
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================
+     NOTIFICATION
+===================================== -->
+
+<div id="toast" class="toast"></div>
+
+
+<!-- JAVASCRIPT -->
+<script src="script.js"></script>
+
+</body>
+</html>
