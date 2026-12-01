@@ -15,6 +15,7 @@ let orders = [];
 let tables = [];
 let inventory = [];
 let reservations = [];
+let menuIngredients = [];
 
 // Edit food tracking
 let editingMenuId = null;
@@ -67,6 +68,7 @@ function logoutAdmin() {
     tables = [];
     inventory = [];
     reservations = [];
+    menuIngredients = [];
 
     if (salesChart) {
         salesChart.destroy();
@@ -310,8 +312,6 @@ function isAvailable(item) {
 // INVENTORY STOCK CALCULATIONS
 // ==========================================
 
-// Get all items that have reached their minimum stock level.
-
 function getLowStockItems() {
 
     return inventory.filter(item => {
@@ -399,15 +399,20 @@ function openModal(id) {
     document.getElementById(id).classList.add("show");
 
     if (id === "order-modal") {
+
         updateFoodOptions();
+
+        updateOrderTableOptions();
+
     }
 
     if (id === "reservation-modal") {
+
         updateTableOptions();
+
     }
 
 }
-
 
 function closeModal(id) {
 
@@ -486,8 +491,6 @@ function renderDashboard() {
 
             : `<tr><td colspan="4">No orders available</td></tr>`;
 
-
-    // Dashboard low stock alerts
 
     renderDashboardStockAlerts();
 
@@ -663,11 +666,11 @@ document.getElementById("menu-form").addEventListener(
 
 function editMenuItem(id) {
 
-    const item = menuItems.find(food => food.id === id);
+    const item = menuItems.find(food => Number(food.id) === Number(id));
 
     if (!item) return;
 
-    editingMenuId = id;
+    editingMenuId = Number(id);
 
     document.querySelector("#menu-form [name='name']").value =
         item.name;
@@ -742,7 +745,74 @@ document.getElementById("menu-modal").addEventListener(
     }
 );
 
+// ==========================================
+// AVAILABLE TABLES FOR NEW ORDERS
+// ==========================================
 
+async function updateOrderTableOptions() {
+
+    const select = document.getElementById("order-table");
+
+    const message = document.getElementById("order-table-message");
+
+    if (!select || !message) return;
+
+    select.disabled = true;
+
+    select.innerHTML =
+        '<option value="">Checking available tables...</option>';
+
+    message.textContent = "Checking table availability...";
+
+    try {
+
+        const availableTables = await apiRequest("/tables/available");
+
+        if (!Array.isArray(availableTables) ||
+            availableTables.length === 0) {
+
+            select.innerHTML =
+                '<option value="">No available tables</option>';
+
+            message.textContent =
+                "All tables are currently occupied or reserved.";
+
+            return;
+
+        }
+
+        select.innerHTML = `
+
+            <option value="">Choose a table</option>
+
+            ${availableTables.map(table => `
+
+                <option value="${Number(table.id)}">
+
+                    Table ${escapeHTML(table.table_number)}
+                    (${escapeHTML(table.capacity)} seats)
+
+                </option>
+
+            `).join("")}
+
+        `;
+
+        select.disabled = false;
+
+        message.textContent =
+            `${availableTables.length} table(s) available.`;
+
+    } catch (error) {
+
+        select.innerHTML =
+            '<option value="">Unable to load tables</option>';
+
+        message.textContent = error.message;
+
+    }
+
+}
 // ==========================================
 // MULTIPLE FOOD ORDER SYSTEM
 // ==========================================
@@ -860,7 +930,7 @@ function calculateOrderTotal() {
         );
 
         const item = menuItems.find(
-            food => food.id === foodId
+            food => Number(food.id) === foodId
         );
 
         if (
@@ -890,6 +960,17 @@ document.getElementById("order-form").addEventListener(
         event.preventDefault();
 
         const customer = event.target.elements.customer_name.value.trim();
+        const table_id = Number(
+    document.getElementById("order-table").value
+);
+
+if (!Number.isInteger(table_id) || table_id <= 0) {
+
+    showToast("Please select an available table.");
+
+    return;
+
+}
 
         const items = [...document.querySelectorAll(".order-row")].map(row => ({
 
@@ -930,17 +1011,19 @@ document.getElementById("order-form").addEventListener(
 
             await apiRequest("/orders", {
 
-                method: "POST",
+    method: "POST",
 
-                body: JSON.stringify({
+    body: JSON.stringify({
 
-                    customer_name: customer,
+        customer_name: customer,
 
-                    items: items
+        table_id: table_id,
 
-                })
+        items: items
 
-            });
+    })
+
+});
 
             closeModal("order-modal");
 
@@ -964,63 +1047,41 @@ document.getElementById("order-form").addEventListener(
 // ORDER MANAGEMENT
 // ==========================================
 
-function renderOrders() {
+// ==========================================
+// TABLE MANAGEMENT
+// ==========================================
 
-    const container = document.getElementById("orders-list");
+function renderTables() {
 
-    container.innerHTML = orders.length
+    const container = document.getElementById("tables-list");
 
-        ? orders.map(order => `
+    if (!container) return;
 
-            <tr>
+    container.innerHTML = tables.length
 
-                <td>#${order.id}</td>
+        ? tables.map(table => `
 
-                <td>${escapeHTML(order.customer_name)}</td>
+            <div class="table-card">
 
-                <td>${currency(order.total_amount)}</td>
+                <i class="fa-solid fa-chair"></i>
 
-                <td>${formatDate(order.created_at)}</td>
+                <h3>Table ${escapeHTML(table.table_number)}</h3>
 
-                <td>
+                <p>
+                    Capacity: ${escapeHTML(table.capacity)} guests
+                </p>
 
-                    <span class="status ${escapeHTML(order.status)}">
+                <span class="status ${escapeHTML(table.status)}">
+                    ${escapeHTML(table.status)}
+                </span>
 
-                        ${escapeHTML(order.status)}
-
-                    </span>
-
-                </td>
-
-                <td>
-
-                    <select onchange="updateOrderStatus(${Number(order.id)}, this.value)">
-
-                        ${["Pending", "Preparing", "Completed", "Cancelled"]
-                            .map(status => `
-
-                                <option value="${status}"
-                                ${order.status === status ? "selected" : ""}>
-
-                                    ${status}
-
-                                </option>
-
-                            `).join("")}
-
-                    </select>
-
-                </td>
-
-            </tr>
+            </div>
 
         `).join("")
 
-        : `<tr><td colspan="6">No orders found.</td></tr>`;
+        : "<p>No restaurant tables found.</p>";
 
 }
-
-
 // Update order status
 
 async function updateOrderStatus(id, status) {
@@ -1047,83 +1108,75 @@ async function updateOrderStatus(id, status) {
 
 }
 
+// ==========================================
+// ORDER MANAGEMENT
+// ==========================================
+
+function renderOrders() {
+
+    const container = document.getElementById("orders-list");
+
+    if (!container) return;
+
+    if (!Array.isArray(orders)) {
+        container.innerHTML =
+            '<tr><td colspan="6">Unable to load orders.</td></tr>';
+        return;
+    }
+
+    if (orders.length === 0) {
+        container.innerHTML =
+            '<tr><td colspan="6">No orders available.</td></tr>';
+        return;
+    }
+
+    container.innerHTML = orders.map(order => {
+
+        const status = order.status || "Pending";
+
+        return `
+            <tr>
+                <td>#${Number(order.id)}</td>
+
+                <td>${escapeHTML(order.customer_name)}</td>
+
+                <td>${currency(order.total_amount)}</td>
+
+                <td>${formatDate(order.created_at)}</td>
+
+                <td>
+                    <span class="status ${escapeHTML(status)}">
+                        ${escapeHTML(status)}
+                    </span>
+                </td>
+
+                <td>
+                    <select
+                        onchange="updateOrderStatus(${Number(order.id)}, this.value)"
+                    >
+                        ${["Pending", "Preparing", "Completed", "Cancelled"]
+                            .map(option => `
+                                <option value="${option}"
+                                    ${status === option ? "selected" : ""}>
+                                    ${option}
+                                </option>
+                            `).join("")}
+                    </select>
+                </td>
+            </tr>
+        `;
+
+    }).join("");
+
+}
+
 
 // ==========================================
 // TABLE MANAGEMENT
 // ==========================================
 
-function renderTables() {
-
-    document.getElementById("tables-list").innerHTML =
-
-        tables.map(table => `
-
-            <div class="table-card">
-
-                <i class="fa-solid fa-chair"></i>
-
-                <h3>Table ${escapeHTML(table.table_number)}</h3>
-
-                <p>Capacity: ${escapeHTML(table.capacity)} guests</p>
-
-                <span class="status ${escapeHTML(table.status)}">
-
-                    ${escapeHTML(table.status)}
-
-                </span>
-
-                <div class="card-actions" style="justify-content:center">
-
-                    <select onchange="updateTableStatus(${Number(table.id)}, this.value)">
-
-                        ${["Available", "Occupied", "Reserved"]
-                            .map(status => `
-
-                                <option value="${status}"
-                                ${table.status === status ? "selected" : ""}>
-
-                                    ${status}
-
-                                </option>
-
-                            `).join("")}
-
-                    </select>
-
-                </div>
-
-            </div>
-
-        `).join("");
-
-}
 
 
-// Update table status
-
-async function updateTableStatus(id, status) {
-
-    try {
-
-        await apiRequest(`/tables/${id}`, {
-
-            method: "PUT",
-
-            body: JSON.stringify({ status })
-
-        });
-
-        showToast("Table status updated!");
-
-        await loadAllData();
-
-    } catch (error) {
-
-        showToast(error.message);
-
-    }
-
-}
 
 
 // ==========================================
@@ -1470,8 +1523,6 @@ function renderInventory() {
         : "<p>No inventory items found.</p>";
 
 
-    // Update summary cards and stock alerts
-
     renderInventorySummary();
 
     renderInventoryAlerts();
@@ -1685,6 +1736,228 @@ async function editInventory(id, current, minimum) {
         });
 
         showToast("Inventory updated successfully!");
+
+        await loadAllData();
+
+    } catch (error) {
+
+        showToast(error.message);
+
+    }
+
+}
+
+
+// ==========================================
+// RECIPE / INGREDIENT MANAGEMENT
+// ==========================================
+
+
+// Load food items and inventory ingredients into dropdowns
+
+function updateIngredientOptions() {
+
+    const menuSelect =
+        document.getElementById("ingredient-menu-item");
+
+    const inventorySelect =
+        document.getElementById("ingredient-inventory-item");
+
+    if (!menuSelect || !inventorySelect) return;
+
+
+    // Food item dropdown
+
+    menuSelect.innerHTML = `
+
+        <option value="">Select food item</option>
+
+        ${menuItems.map(item => `
+
+            <option value="${Number(item.id)}">
+
+                ${escapeHTML(item.name)}
+
+            </option>
+
+        `).join("")}
+
+    `;
+
+
+    // Inventory ingredient dropdown
+
+    inventorySelect.innerHTML = `
+
+        <option value="">Select ingredient</option>
+
+        ${inventory.map(item => `
+
+            <option value="${Number(item.id)}">
+
+                ${escapeHTML(item.item_name)}
+                (${escapeHTML(item.unit)})
+
+            </option>
+
+        `).join("")}
+
+    `;
+
+}
+
+
+// Display connected ingredients in table
+
+function renderMenuIngredients() {
+
+    const container =
+        document.getElementById("ingredient-list");
+
+    if (!container) return;
+
+
+    container.innerHTML = menuIngredients.length
+
+        ? menuIngredients.map(item => `
+
+            <tr>
+
+                <td>
+                    ${escapeHTML(item.menu_name)}
+                </td>
+
+                <td>
+                    ${escapeHTML(item.ingredient_name)}
+                </td>
+
+                <td>
+                    ${escapeHTML(item.quantity_required)}
+                    ${escapeHTML(item.unit)}
+                </td>
+
+                <td>
+
+                    <button
+                        class="small-btn delete-btn"
+                        onclick="deleteMenuIngredient(${Number(item.id)})">
+
+                        <i class="fa-solid fa-trash"></i>
+                        Remove
+
+                    </button>
+
+                </td>
+
+            </tr>
+
+        `).join("")
+
+        : `
+
+            <tr>
+                <td colspan="4">
+                    No ingredient connections yet.
+                </td>
+            </tr>
+
+        `;
+
+}
+
+
+// Connect ingredient to food item
+
+document.getElementById("ingredient-form").addEventListener(
+    "submit",
+    async event => {
+
+        event.preventDefault();
+
+        const menu_item_id = Number(
+            document.getElementById("ingredient-menu-item").value
+        );
+
+        const inventory_id = Number(
+            document.getElementById("ingredient-inventory-item").value
+        );
+
+        const quantity_required = Number(
+            document.getElementById("ingredient-quantity").value
+        );
+
+
+        // Validate input
+
+        if (
+            !menu_item_id ||
+            !inventory_id ||
+            !Number.isFinite(quantity_required) ||
+            quantity_required <= 0
+        ) {
+
+            showToast("Please enter valid ingredient details.");
+
+            return;
+
+        }
+
+
+        try {
+
+            await apiRequest("/menu-ingredients", {
+
+                method: "POST",
+
+                body: JSON.stringify({
+
+                    menu_item_id,
+                    inventory_id,
+                    quantity_required
+
+                })
+
+            });
+
+
+            // Reset form
+
+            event.target.reset();
+
+            showToast("Ingredient connected successfully!");
+
+
+            // Reload backend data
+
+            await loadAllData();
+
+        } catch (error) {
+
+            showToast(error.message);
+
+        }
+
+    }
+);
+
+
+// Remove ingredient connection
+
+async function deleteMenuIngredient(id) {
+
+    if (!confirm("Remove this ingredient connection?")) {
+        return;
+    }
+
+    try {
+
+        await apiRequest(`/menu-ingredients/${id}`, {
+
+            method: "DELETE"
+
+        });
+
+        showToast("Ingredient connection removed!");
 
         await loadAllData();
 
@@ -1918,7 +2191,9 @@ async function loadAllData() {
 
             inventoryData,
 
-            reservationData
+            reservationData,
+
+            ingredientData
 
         ] = await Promise.all([
 
@@ -1930,9 +2205,14 @@ async function loadAllData() {
 
             apiRequest("/inventory"),
 
-            apiRequest("/reservations")
+            apiRequest("/reservations"),
+
+            apiRequest("/menu-ingredients")
 
         ]);
+
+
+        // Store backend data
 
         menuItems = menuData;
 
@@ -1943,6 +2223,8 @@ async function loadAllData() {
         inventory = inventoryData;
 
         reservations = reservationData;
+
+        menuIngredients = ingredientData;
 
 
         // Update all pages
@@ -1959,6 +2241,13 @@ async function loadAllData() {
 
         renderInventory();
 
+
+        // Update recipe / ingredient management
+
+        updateIngredientOptions();
+
+        renderMenuIngredients();
+
     } catch (error) {
 
         console.error("Backend Error:", error);
@@ -1967,7 +2256,9 @@ async function loadAllData() {
             return;
         }
 
-        showToast("Unable to load data. Check your backend server.");
+        showToast(
+            "Unable to load data. Check your backend server and API routes."
+        );
 
     }
 
@@ -2041,3 +2332,35 @@ if (savedToken) {
     showLoginScreen();
 
 }
+// ==========================================
+// AUTOMATIC TABLE STATUS REFRESH
+// ==========================================
+
+setInterval(async () => {
+
+    if (!localStorage.getItem(TOKEN_KEY)) return;
+
+    try {
+
+        tables = await apiRequest("/tables");
+
+        renderTables();
+
+        renderDashboard();
+
+        // Refresh order table choices if order modal is open.
+        const orderModal = document.getElementById("order-modal");
+
+        if (orderModal.classList.contains("show")) {
+
+            updateOrderTableOptions();
+
+        }
+
+    } catch (error) {
+
+        console.error("Automatic table refresh failed:", error);
+
+    }
+
+}, 30000);

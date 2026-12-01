@@ -4,83 +4,174 @@ const router = express.Router();
 
 const { db } = require("../database/db");
 
-// GET - View all menu items
-router.get("/", (req, res) => {
-    db.all("SELECT * FROM menu_items", [], (err, rows) => {
-        if (err) {
-            return res.status(500).json({ error: err.message });
-        }
-        res.json(rows);
-    });
+// ==========================================
+// GET - VIEW ALL MENU ITEMS
+// ==========================================
+
+router.get("/", async (req, res) => {
+
+    try {
+
+        const result = await db.query(
+            "SELECT * FROM menu_items ORDER BY id DESC"
+        );
+
+        res.json(result.rows);
+
+    } catch (error) {
+
+        res.status(500).json({
+            error: error.message
+        });
+
+    }
+
 });
 
-// POST - Add a new menu item
-router.post("/", (req, res) => {
+
+// ==========================================
+// POST - ADD A NEW MENU ITEM
+// ==========================================
+
+router.post("/", async (req, res) => {
+
     const { name, description, category, price } = req.body;
 
-    if (!name || !category || price == null || Number(price) <= 0) {
+    if (
+        !name ||
+        !category ||
+        price == null ||
+        !Number.isFinite(Number(price)) ||
+        Number(price) <= 0
+    ) {
         return res.status(400).json({
             error: "Valid name, category and price are required"
         });
     }
 
-    db.run(
-        `INSERT INTO menu_items (name, description, category, price)
-         VALUES (?, ?, ?, ?)`,
-        [name, description || "", category, Number(price)],
-        function (err) {
-            if (err) {
-                return res.status(500).json({ error: err.message });
-            }
+    try {
 
-            res.status(201).json({
-                message: "Menu item added successfully",
-                id: this.lastID
-            });
-        }
-    );
+        const result = await db.query(
+            `INSERT INTO menu_items
+             (name, description, category, price)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id`,
+            [
+                name.trim(),
+                description || "",
+                category,
+                Number(price)
+            ]
+        );
+
+        res.status(201).json({
+            message: "Menu item added successfully",
+            id: result.rows[0].id
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            error: error.message
+        });
+
+    }
+
 });
 
-// PUT - Update menu item
-router.put("/:id", (req, res) => {
+
+// ==========================================
+// PUT - UPDATE MENU ITEM
+// ==========================================
+
+router.put("/:id", async (req, res) => {
+
     const { name, description, category, price, available } = req.body;
 
-    db.run(
-        `UPDATE menu_items
-         SET name = ?, description = ?, category = ?, price = ?, available = ?
-         WHERE id = ?`,
-        [name, description, category, price, available, req.params.id],
-        function (err) {
-            if (err) {
-                return res.status(500).json({ error: err.message });
-            }
+    if (
+        !name ||
+        !category ||
+        !Number.isFinite(Number(price)) ||
+        Number(price) <= 0 ||
+        ![0, 1].includes(Number(available))
+    ) {
+        return res.status(400).json({
+            error: "Please provide valid menu item details"
+        });
+    }
 
-            if (this.changes === 0) {
-                return res.status(404).json({ error: "Menu item not found" });
-            }
+    try {
 
-            res.json({ message: "Menu item updated successfully" });
+        const result = await db.query(
+            `UPDATE menu_items
+             SET name = $1,
+                 description = $2,
+                 category = $3,
+                 price = $4,
+                 available = $5
+             WHERE id = $6`,
+            [
+                name.trim(),
+                description || "",
+                category,
+                Number(price),
+                Number(available),
+                req.params.id
+            ]
+        );
+
+        if (result.rowCount === 0) {
+            return res.status(404).json({
+                error: "Menu item not found"
+            });
         }
-    );
+
+        res.json({
+            message: "Menu item updated successfully"
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            error: error.message
+        });
+
+    }
+
 });
 
-// DELETE - Delete menu item
-router.delete("/:id", (req, res) => {
-    db.run(
-        "DELETE FROM menu_items WHERE id = ?",
-        [req.params.id],
-        function (err) {
-            if (err) {
-                return res.status(500).json({ error: err.message });
-            }
 
-            if (this.changes === 0) {
-                return res.status(404).json({ error: "Menu item not found" });
-            }
+// ==========================================
+// DELETE - REMOVE MENU ITEM
+// ==========================================
 
-            res.json({ message: "Menu item deleted successfully" });
+router.delete("/:id", async (req, res) => {
+
+    try {
+
+        const result = await db.query(
+            "DELETE FROM menu_items WHERE id = $1",
+            [req.params.id]
+        );
+
+        if (result.rowCount === 0) {
+            return res.status(404).json({
+                error: "Menu item not found"
+            });
         }
-    );
+
+        res.json({
+            message: "Menu item deleted successfully"
+        });
+
+    } catch (error) {
+
+        res.status(400).json({
+            error: "Unable to delete menu item. It may be linked to an existing order or recipe."
+        });
+
+    }
+
 });
 
 module.exports = router;

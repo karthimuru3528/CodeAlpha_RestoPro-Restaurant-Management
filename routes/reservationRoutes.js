@@ -8,40 +8,39 @@ const { db } = require("../database/db");
 // RESERVATION SETTINGS
 // ==========================================
 
-// Each reservation occupies a table for 2 hours.
-const RESERVATION_DURATION = 120;
+const RESERVATION_DURATION = 60;
 
 
-// Convert HH:MM into minutes.
+// ==========================================
+// VALIDATE TIME
+// ==========================================
+
 function timeToMinutes(time) {
 
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    if (
+        typeof time !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+    ) {
         return null;
     }
 
     const [hours, minutes] = time.split(":").map(Number);
 
     return hours * 60 + minutes;
-}
-
-
-// Check whether two reservation times overlap.
-function hasTimeConflict(newStart, existingStart) {
-
-    const newEnd = newStart + RESERVATION_DURATION;
-
-    const existingEnd = existingStart + RESERVATION_DURATION;
-
-    return newStart < existingEnd && existingStart < newEnd;
 
 }
 
 
-// Validate date format and actual calendar date.
+// ==========================================
+// VALIDATE DATE
+// ==========================================
 
-// Validate date format and actual calendar date.
 function isValidDate(date) {
-    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+
+    if (
+        typeof date !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    ) {
         return false;
     }
 
@@ -54,60 +53,19 @@ function isValidDate(date) {
         parsed.getUTCMonth() === month - 1 &&
         parsed.getUTCDate() === day
     );
-}
-
-
-
-// Check whether a table has a conflicting reservation.
-function checkTableAvailability(tableId, date, time, callback) {
-
-    const newStart = timeToMinutes(time);
-
-    db.all(
-        `SELECT reservation_time
-         FROM reservations
-         WHERE table_id = ?
-         AND reservation_date = ?
-         AND status = 'Booked'`,
-        [tableId, date],
-        (err, reservations) => {
-
-            if (err) {
-                return callback(err);
-            }
-
-            const conflict = reservations.some(reservation => {
-
-                const existingStart =
-                    timeToMinutes(reservation.reservation_time);
-
-                if (existingStart === null) {
-                    return false;
-                }
-
-                return hasTimeConflict(newStart, existingStart);
-
-            });
-
-            callback(null, !conflict);
-
-        }
-    );
 
 }
 
 
 // ==========================================
-// GET - AVAILABLE TABLES
-// GET /api/reservations/available
+// GET - AVAILABLE TABLES FOR RESERVATION
 // ==========================================
 
-router.get("/available", (req, res) => {
+router.get("/available", async (req, res) => {
 
     const { date, time, guests } = req.query;
 
     const guestCount = Number(guests);
-
     const startTime = timeToMinutes(time);
 
     if (
@@ -124,118 +82,101 @@ router.get("/available", (req, res) => {
 
     }
 
+    try {
 
-    // Find tables with sufficient capacity.
-    db.all(
-        `SELECT *
-         FROM restaurant_tables
-         WHERE capacity >= ?
-         ORDER BY capacity ASC`,
-        [guestCount],
-        (err, tables) => {
+        const result = await db.query(
+            `
+            SELECT t.*
+            FROM restaurant_tables t
 
-            if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
-            }
+            WHERE t.capacity >= $3
 
-            const availableTables = [];
+            AND NOT EXISTS (
+                SELECT 1
+                FROM reservations r
 
-            let checked = 0;
+                WHERE r.table_id = t.id
+                AND r.status = 'Booked'
 
-            if (tables.length === 0) {
+                AND (r.reservation_date::DATE + r.reservation_time::TIME)
+                    < ($1::DATE + $2::TIME) + INTERVAL '1 hour'
 
-                return res.json([]);
+                AND (r.reservation_date::DATE + r.reservation_time::TIME)
+                    + INTERVAL '1 hour' > ($1::DATE + $2::TIME)
+            )
 
-            }
+           AND NOT EXISTS (
+    SELECT 1
+    FROM orders o
 
+    WHERE o.table_id = t.id
+    AND o.occupied_until IS NOT NULL
 
-            tables.forEach(table => {
+    AND (o.occupied_until - INTERVAL '1 hour')
+        < ($1::DATE + $2::TIME) + INTERVAL '1 hour'
 
-                checkTableAvailability(
-                    table.id,
-                    date,
-                    time,
-                    (checkError, available) => {
+    AND o.occupied_until > ($1::DATE + $2::TIME)
+)
+            `,
+            [date, time, guestCount]
+        );
 
-                        checked++;
+        res.json(result.rows);
 
-                        if (checkError) {
+    } catch (error) {
 
-                            return res.status(500).json({
-                                error: checkError.message
-                            });
+        res.status(500).json({
+            error: error.message
+        });
 
-                        }
-
-                        if (available) {
-
-                            availableTables.push(table);
-
-                        }
-
-
-                        if (checked === tables.length) {
-
-                            availableTables.sort(
-                                (a, b) => a.capacity - b.capacity
-                            );
-
-                            res.json(availableTables);
-
-                        }
-
-                    }
-                );
-
-            });
-
-        }
-    );
+    }
 
 });
 
 
 // ==========================================
 // GET - VIEW ALL RESERVATIONS
-// GET /api/reservations
 // ==========================================
 
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
 
-    db.all(
-        `SELECT reservations.*,
+    try {
+
+        const result = await db.query(
+            `
+            SELECT
+                reservations.*,
                 restaurant_tables.table_number
-         FROM reservations
-         JOIN restaurant_tables
-         ON reservations.table_id = restaurant_tables.id
-         ORDER BY reservation_date, reservation_time`,
-        [],
-        (err, rows) => {
 
-            if (err) {
+            FROM reservations
 
-                return res.status(500).json({
-                    error: err.message
-                });
+            JOIN restaurant_tables
+            ON reservations.table_id = restaurant_tables.id
 
-            }
+            ORDER BY
+                reservation_date,
+                reservation_time
+            `
+        );
 
-            res.json(rows);
+        res.json(result.rows);
 
-        }
-    );
+    } catch (error) {
+
+        res.status(500).json({
+            error: error.message
+        });
+
+    }
 
 });
 
 
 // ==========================================
 // POST - RESERVE A TABLE
-// POST /api/reservations
 // ==========================================
 
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
 
     const {
         customer_name,
@@ -246,15 +187,9 @@ router.post("/", (req, res) => {
         guests
     } = req.body;
 
-
     const tableId = Number(table_id);
-
     const guestCount = Number(guests);
-
     const startTime = timeToMinutes(reservation_time);
-
-
-    // Validate reservation details.
 
     if (
         !customer_name ||
@@ -273,177 +208,206 @@ router.post("/", (req, res) => {
 
     }
 
+    const client = await db.connect();
 
-    // Check whether the table exists.
+    try {
 
-    db.get(
-        "SELECT * FROM restaurant_tables WHERE id = ?",
-        [tableId],
-        (err, table) => {
+        await client.query("BEGIN");
 
-            if (err) {
+        // Lock the table while checking and creating reservation.
+        const tableResult = await client.query(
+            `
+            SELECT *
+            FROM restaurant_tables
+            WHERE id = $1
+            FOR UPDATE
+            `,
+            [tableId]
+        );
 
-                return res.status(500).json({
-                    error: err.message
-                });
+        const table = tableResult.rows[0];
 
-            }
+        if (!table) {
 
+            await client.query("ROLLBACK");
 
-            if (!table) {
+            return res.status(404).json({
+                error: "Table not found"
+            });
 
-                return res.status(404).json({
-                    error: "Table not found"
-                });
+        }
 
-            }
+        // Check table capacity.
+        if (guestCount > table.capacity) {
 
+            await client.query("ROLLBACK");
 
-            // Check table capacity.
+            return res.status(400).json({
+                error: "Guest count exceeds table capacity"
+            });
 
-            if (guestCount > table.capacity) {
+        }
 
-                return res.status(400).json({
-                    error: "Guest count exceeds table capacity"
-                });
+        // Check overlapping reservations.
+        const reservationConflict = await client.query(
+            `
+            SELECT id
+            FROM reservations
 
-            }
+            WHERE table_id = $1
+            AND status = 'Booked'
 
+            AND (reservation_date::DATE + reservation_time::TIME)
+                < ($2::DATE + $3::TIME) + INTERVAL '1 hour'
 
-            // Check overlapping reservations.
+            AND (reservation_date::DATE + reservation_time::TIME)
+                + INTERVAL '1 hour' > ($2::DATE + $3::TIME)
 
-            checkTableAvailability(
+            LIMIT 1
+            `,
+            [tableId, reservation_date, reservation_time]
+        );
+
+        if (reservationConflict.rowCount > 0) {
+
+            await client.query("ROLLBACK");
+
+            return res.status(409).json({
+                error: "This table is already reserved during that time. Please choose another time or table."
+            });
+
+        }
+
+        // Check overlapping orders.
+        const orderConflict = await client.query(
+    `
+    SELECT id
+    FROM orders
+
+    WHERE table_id = $1
+    AND occupied_until IS NOT NULL
+
+    AND (occupied_until - INTERVAL '1 hour')
+        < ($2::DATE + $3::TIME) + INTERVAL '1 hour'
+
+    AND occupied_until > ($2::DATE + $3::TIME)
+
+    LIMIT 1
+    `,
+    [tableId, reservation_date, reservation_time]
+);
+if (orderConflict.rowCount > 0) {
+
+    await client.query("ROLLBACK");
+
+    return res.status(409).json({
+        error: "This table is occupied by an active order during that time. Please choose another table or time."
+    });
+
+}
+
+        // Save reservation.
+        const result = await client.query(
+            `
+            INSERT INTO reservations (
+                customer_name,
+                phone,
+                table_id,
+                reservation_date,
+                reservation_time,
+                guests,
+                status
+            )
+
+            VALUES ($1, $2, $3, $4, $5, $6, 'Booked')
+
+            RETURNING id
+            `,
+            [
+                customer_name.trim(),
+                phone || "",
                 tableId,
                 reservation_date,
                 reservation_time,
-                (checkError, available) => {
+                guestCount
+            ]
+        );
 
-                    if (checkError) {
+        await client.query("COMMIT");
 
-                        return res.status(500).json({
-                            error: checkError.message
-                        });
+        res.status(201).json({
 
-                    }
+            message: "Table reserved successfully",
 
+            reservation_id: result.rows[0].id,
 
-                    if (!available) {
+            table_number: table.table_number,
 
-                        return res.status(409).json({
+            reservation_date,
 
-                            error: "This table is already reserved during that time. Please choose another time or table."
+            reservation_time,
 
-                        });
+            duration_minutes: RESERVATION_DURATION
 
-                    }
+        });
 
+    } catch (error) {
 
-                    // Save reservation.
+        await client.query("ROLLBACK");
 
-                    db.run(
-                        `INSERT INTO reservations
-                         (
-                            customer_name,
-                            phone,
-                            table_id,
-                            reservation_date,
-                            reservation_time,
-                            guests,
-                            status
-                         )
-                         VALUES (?, ?, ?, ?, ?, ?, 'Booked')`,
+        res.status(500).json({
+            error: error.message
+        });
 
-                        [
-                            customer_name,
-                            phone || "",
-                            tableId,
-                            reservation_date,
-                            reservation_time,
-                            guestCount
-                        ],
+    } finally {
 
-                        function (err) {
+        client.release();
 
-                            if (err) {
-
-                                return res.status(500).json({
-                                    error: err.message
-                                });
-
-                            }
-
-
-                            res.status(201).json({
-
-                                message: "Table reserved successfully",
-
-                                reservation_id: this.lastID,
-
-                                table_number: table.table_number,
-
-                                reservation_date,
-
-                                reservation_time,
-
-                                duration_minutes: RESERVATION_DURATION
-
-                            });
-
-                        }
-                    );
-
-                }
-            );
-
-        }
-    );
+    }
 
 });
 
 
 // ==========================================
 // PUT - CANCEL RESERVATION
-// PUT /api/reservations/:id/cancel
 // ==========================================
 
-router.put("/:id/cancel", (req, res) => {
+router.put("/:id/cancel", async (req, res) => {
 
-    db.run(
-        `UPDATE reservations
-         SET status = 'Cancelled'
-         WHERE id = ?
-         AND status = 'Booked'`,
+    try {
 
-        [req.params.id],
+        const result = await db.query(
+            `
+            UPDATE reservations
 
-        function (err) {
+            SET status = 'Cancelled'
 
-            if (err) {
+            WHERE id = $1
+            AND status = 'Booked'
+            `,
+            [req.params.id]
+        );
 
-                return res.status(500).json({
-                    error: err.message
-                });
+        if (result.rowCount === 0) {
 
-            }
-
-
-            if (this.changes === 0) {
-
-                return res.status(404).json({
-                    error: "Active reservation not found"
-                });
-
-            }
-
-
-            res.json({
-                message: "Reservation cancelled successfully"
+            return res.status(404).json({
+                error: "Active reservation not found"
             });
 
         }
-    );
+
+        res.json({
+            message: "Reservation cancelled successfully"
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            error: error.message
+        });
+
+    }
 
 });
-
 
 module.exports = router;

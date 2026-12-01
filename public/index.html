@@ -12,15 +12,12 @@
     <link rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
-    <!-- Chart.js for Sales Reports -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
 
-<!-- =====================================
-     ADMIN LOGIN SCREEN
-===================================== -->
+<!-- ADMIN LOGIN -->
 
 <section id="login-screen" class="login-screen">
 
@@ -58,13 +55,12 @@
 </section>
 
 
-<!-- =====================================
-     MAIN RESTAURANT DASHBOARD
-===================================== -->
+<!-- MAIN DASHBOARD -->
 
 <div class="app" id="app-dashboard" style="display: none;">
 
     <!-- SIDEBAR -->
+
     <aside class="sidebar">
 
         <div class="brand">
@@ -106,7 +102,6 @@
 
         </nav>
 
-        <!-- ADMIN PROFILE AND LOGOUT -->
         <div class="sidebar-bottom">
 
             <div class="admin-card">
@@ -133,6 +128,7 @@
 
 
     <!-- MAIN CONTENT -->
+
     <main class="main-content">
 
         <header class="topbar">
@@ -150,9 +146,7 @@
         </header>
 
 
-        <!-- =====================================
-             DASHBOARD
-        ====================================== -->
+        <!-- DASHBOARD -->
 
         <section id="dashboard" class="page active">
 
@@ -207,8 +201,8 @@
 
             </div>
 
-
             <!-- RECENT ORDERS -->
+
             <div class="content-card">
 
                 <div class="section-heading">
@@ -239,8 +233,8 @@
 
             </div>
 
+            <!-- LOW STOCK ALERTS -->
 
-            <!-- DASHBOARD STOCK ALERTS -->
             <div class="content-card">
 
                 <div class="section-heading">
@@ -265,9 +259,7 @@
         </section>
 
 
-        <!-- =====================================
-             MENU MANAGEMENT
-        ====================================== -->
+        <!-- MENU MANAGEMENT -->
 
         <section id="menu" class="page">
 
@@ -293,9 +285,7 @@
         </section>
 
 
-        <!-- =====================================
-             ORDERS
-        ====================================== -->
+        <!-- ORDERS -->
 
         <section id="orders" class="page">
 
@@ -336,9 +326,7 @@
         </section>
 
 
-        <!-- =====================================
-             TABLE MANAGEMENT
-        ====================================== -->
+        <!-- TABLE MANAGEMENT -->
 
         <section id="tables" class="page">
 
@@ -358,9 +346,7 @@
         </section>
 
 
-        <!-- =====================================
-             RESERVATIONS
-        ====================================== -->
+        <!-- RESERVATIONS -->
 
         <section id="reservations" class="page">
 
@@ -403,13 +389,10 @@
         </section>
 
 
-        <!-- =====================================
-             ADVANCED INVENTORY MANAGEMENT
-        ====================================== -->
+        <!-- INVENTORY MANAGEMENT -->
 
         <section id="inventory" class="page">
 
-            <!-- INVENTORY SUMMARY -->
             <div class="stats-grid">
 
                 <div class="stat-card">
@@ -435,7 +418,8 @@
             </div>
 
 
-            <!-- INVENTORY STOCK ALERTS -->
+            <!-- STOCK ALERTS -->
+
             <div class="content-card">
 
                 <div class="section-heading">
@@ -449,7 +433,6 @@
                             Ingredients that have reached their minimum stock level
                         </p>
                     </div>
-
                 </div>
 
                 <div id="inventory-alerts" class="stock-alerts">
@@ -460,6 +443,7 @@
 
 
             <!-- INVENTORY LIST -->
+
             <div class="content-card">
 
                 <div class="section-heading">
@@ -479,12 +463,97 @@
 
             </div>
 
+
+            <!-- RECIPE / INGREDIENT MANAGEMENT -->
+
+            <div class="content-card">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>
+                            <i class="fa-solid fa-utensils"></i>
+                            Recipe / Ingredient Management
+                        </h3>
+
+                        <p>
+                            Connect food items with inventory ingredients
+                        </p>
+                    </div>
+                </div>
+
+                <form id="ingredient-form" class="ingredient-form">
+
+                    <div>
+                        <label for="ingredient-menu-item">
+                            Food Item
+                        </label>
+
+                        <select id="ingredient-menu-item" required>
+                            <option value="">Select food item</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="ingredient-inventory-item">
+                            Inventory Ingredient
+                        </label>
+
+                        <select id="ingredient-inventory-item" required>
+                            <option value="">Select ingredient</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="ingredient-quantity">
+                            Quantity Required Per Serving
+                        </label>
+
+                        <input
+                            type="number"
+                            id="ingredient-quantity"
+                            min="0.01"
+                            step="0.01"
+                            placeholder="Example: 0.20"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="primary-btn">
+                        <i class="fa-solid fa-link"></i>
+                        Connect Ingredient
+                    </button>
+
+                </form>
+
+                <div class="table-responsive ingredient-table">
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Food Item</th>
+                                <th>Ingredient</th>
+                                <th>Quantity Per Serving</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="ingredient-list">
+                            <tr>
+                                <td colspan="4">
+                                    No ingredient connections yet.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                </div>
+
+            </div>
+
         </section>
 
 
-        <!-- =====================================
-             REPORTS & ANALYTICS
-        ====================================== -->
+        <!-- REPORTS & ANALYTICS -->
 
         <section id="reports" class="page">
 
@@ -503,8 +572,6 @@
                     </button>
                 </div>
 
-
-                <!-- REPORT SUMMARY CARDS -->
                 <div class="stats-grid">
 
                     <div class="stat-card">
@@ -551,6 +618,7 @@
 
 
                 <!-- SALES CHART -->
+
                 <div class="content-card">
 
                     <div class="section-heading">
@@ -573,6 +641,7 @@
 
 
                 <!-- SALES HISTORY -->
+
                 <div class="content-card">
 
                     <div class="section-heading">
@@ -598,6 +667,7 @@
                                     <td colspan="3">Loading sales history...</td>
                                 </tr>
                             </tbody>
+
                         </table>
 
                     </div>
@@ -613,9 +683,7 @@
 </div>
 
 
-<!-- =====================================
-     ADD / EDIT FOOD MODAL
-===================================== -->
+<!-- ADD / EDIT FOOD MODAL -->
 
 <div class="modal" id="menu-modal">
 
@@ -657,9 +725,7 @@
 </div>
 
 
-<!-- =====================================
-     MULTIPLE ITEM ORDER MODAL
-===================================== -->
+<!-- ORDER MODAL -->
 
 <div class="modal" id="order-modal">
 
@@ -679,6 +745,15 @@
             <label>Customer Name</label>
             <input name="customer_name"
                    required placeholder="Customer name">
+            <label>Select Available Table</label>
+
+<select name="table_id" id="order-table" required>
+    <option value="">Checking available tables...</option>
+</select>
+
+<small id="order-table-message" class="availability-message">
+    Select an available table for this order.
+</small>
 
             <label>Order Items</label>
             <div id="order-items"></div>
@@ -706,9 +781,7 @@
 </div>
 
 
-<!-- =====================================
-     RESERVATION MODAL
-===================================== -->
+<!-- RESERVATION MODAL -->
 
 <div class="modal" id="reservation-modal">
 
@@ -778,9 +851,7 @@
 </div>
 
 
-<!-- =====================================
-     INVENTORY MODAL
-===================================== -->
+<!-- INVENTORY MODAL -->
 
 <div class="modal" id="inventory-modal">
 
@@ -831,14 +902,13 @@
 </div>
 
 
-<!-- =====================================
-     NOTIFICATION
-===================================== -->
+<!-- NOTIFICATION -->
 
 <div id="toast" class="toast"></div>
 
 
 <!-- JAVASCRIPT -->
+
 <script src="script.js"></script>
 
 </body>

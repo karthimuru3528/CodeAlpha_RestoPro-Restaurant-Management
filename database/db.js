@@ -1,30 +1,31 @@
 
-const sqlite3 = require("sqlite3").verbose();
-const path = require("path");
+const { Pool } = require("pg");
 
-// Create database connection
-const dbPath = path.join(__dirname, "restaurant.db");
-
-const db = new sqlite3.Database(dbPath, (err) => {
-    if (err) {
-        console.error("Database connection failed:", err.message);
-    } else {
-        console.log("SQLite Database Connected Successfully!");
-    }
+// PostgreSQL connection
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.DATABASE_URL
+        ? { rejectUnauthorized: false }
+        : false
 });
 
-// Enable foreign keys
-db.run("PRAGMA foreign_keys = ON");
+// Test database connection
+pool.connect()
+    .then(client => {
+        console.log("PostgreSQL Database Connected Successfully!");
+        client.release();
+    })
+    .catch(err => {
+        console.error("PostgreSQL Connection Failed:", err.message);
+    });
 
-// Create database tables
-function initializeDatabase() {
+// Initialize database tables
+async function initializeDatabase() {
+    try {
 
-    db.serialize(() => {
-
-        // 1. Menu Items
-        db.run(`
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS menu_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 name TEXT NOT NULL,
                 description TEXT,
                 category TEXT NOT NULL,
@@ -33,59 +34,64 @@ function initializeDatabase() {
             )
         `);
 
-        // 2. Restaurant Tables
-        db.run(`
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS restaurant_tables (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 table_number INTEGER UNIQUE NOT NULL,
                 capacity INTEGER NOT NULL,
                 status TEXT DEFAULT 'Available'
             )
         `);
 
-        // 3. Orders
-        db.run(`
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 customer_name TEXT NOT NULL,
                 total_amount REAL DEFAULT 0,
                 status TEXT DEFAULT 'Pending',
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
 
-        // 4. Order Items
-        db.run(`
+        // Add table tracking to existing orders table.
+        await pool.query(`
+            ALTER TABLE orders
+            ADD COLUMN IF NOT EXISTS table_id INTEGER
+            REFERENCES restaurant_tables(id)
+        `);
+
+        // Store when the one-hour occupancy period expires.
+        await pool.query(`
+            ALTER TABLE orders
+            ADD COLUMN IF NOT EXISTS occupied_until TIMESTAMP
+        `);
+
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS order_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                order_id INTEGER NOT NULL,
-                menu_item_id INTEGER NOT NULL,
+                id SERIAL PRIMARY KEY,
+                order_id INTEGER NOT NULL REFERENCES orders(id),
+                menu_item_id INTEGER NOT NULL REFERENCES menu_items(id),
                 quantity INTEGER NOT NULL,
-                price REAL NOT NULL,
-                FOREIGN KEY (order_id) REFERENCES orders(id),
-                FOREIGN KEY (menu_item_id) REFERENCES menu_items(id)
+                price REAL NOT NULL
             )
         `);
 
-        // 5. Reservations
-        db.run(`
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS reservations (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 customer_name TEXT NOT NULL,
                 phone TEXT,
-                table_id INTEGER NOT NULL,
+                table_id INTEGER NOT NULL REFERENCES restaurant_tables(id),
                 reservation_date TEXT NOT NULL,
                 reservation_time TEXT NOT NULL,
                 guests INTEGER NOT NULL,
-                status TEXT DEFAULT 'Booked',
-                FOREIGN KEY (table_id) REFERENCES restaurant_tables(id)
+                status TEXT DEFAULT 'Booked'
             )
         `);
 
-        // 6. Inventory
-        db.run(`
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS inventory (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 item_name TEXT NOT NULL UNIQUE,
                 quantity REAL DEFAULT 0,
                 unit TEXT NOT NULL,
@@ -93,45 +99,57 @@ function initializeDatabase() {
             )
         `);
 
-        // 7. Recipe ingredients
-        // Connect menu items with required ingredients
-        db.run(`
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS menu_ingredients (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                menu_item_id INTEGER NOT NULL,
-                inventory_id INTEGER NOT NULL,
+                id SERIAL PRIMARY KEY,
+                menu_item_id INTEGER NOT NULL REFERENCES menu_items(id),
+                inventory_id INTEGER NOT NULL REFERENCES inventory(id),
                 quantity_required REAL NOT NULL,
-                FOREIGN KEY (menu_item_id) REFERENCES menu_items(id),
-                FOREIGN KEY (inventory_id) REFERENCES inventory(id),
                 UNIQUE(menu_item_id, inventory_id)
             )
         `);
-        // 8. Admin users
-       db.run(`
+
+        await pool.query(`
             CREATE TABLE IF NOT EXISTS admins (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 name TEXT NOT NULL,
                 email TEXT UNIQUE NOT NULL,
                 password TEXT NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
 
-        // Insert 10 restaurant tables automatically
-        const insertTable = db.prepare(`
-            INSERT OR IGNORE INTO restaurant_tables
-            (table_number, capacity)
-            VALUES (?, ?)
+        // Indexes for faster table availability checks.
+        await pool.query(`
+            CREATE INDEX IF NOT EXISTS idx_orders_table_occupancy
+            ON orders(table_id, occupied_until)
         `);
 
+        await pool.query(`
+            CREATE INDEX IF NOT EXISTS idx_reservations_table_date
+            ON reservations(table_id, reservation_date, status)
+        `);
+
+        // Insert 10 restaurant tables automatically.
         for (let i = 1; i <= 10; i++) {
-            insertTable.run(i, 4);
+            await pool.query(
+                `INSERT INTO restaurant_tables
+                 (table_number, capacity)
+                 VALUES ($1, $2)
+                 ON CONFLICT (table_number) DO NOTHING`,
+                [i, 4]
+            );
         }
 
-        insertTable.finalize();
+        console.log("PostgreSQL tables created successfully!");
 
-        console.log("Restaurant database tables created successfully!");
-    });
+    } catch (error) {
+        console.error("Database initialization failed:", error.message);
+        throw error;
+    }
 }
 
-module.exports = { db, initializeDatabase };
+module.exports = {
+    db: pool,
+    initializeDatabase
+};
