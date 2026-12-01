@@ -9,6 +9,12 @@ Built using **HTML, CSS, JavaScript, Node.js, Express.js, and PostgreSQL**.
 
 **Live Website:** [RestoPro – Restaurant Management](https://codealpha-restopro-restaurant-management-uy7t.onrender.com/)
 
+
+- **Email:** demo@example.com
+- **Password:** RestoProDemo@2026
+
+The demo account provides access to the restaurant management dashboard and its features.
+
 **GitHub Repository:** [RestoPro on GitHub](https://github.com/karthimuru3528/RestoPro-Restaurant-Management)
 
 **Demo video:** [Demo Video](https://github.com/user-attachments/assets/34447a55-dbff-4361-9691-d7a56ca8e9cd)
